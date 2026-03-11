@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Arvis — 圖表回應正確率 評審工具（40題）</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.4.3/echarts.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#1a1a2e;--mid:#3d3d5c;--light:#7b7b9a;--rule:#dcdce8;
+  --page:#f7f7f4;--cream:#fffef9;--accent:#c0392b;
+  --pass:#1a6b3c;--pass-bg:#eaf5ee;--fail-bg:#fdf0ef;
+  --gold:#b8972a;--blue:#2471a3;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--page);color:var(--ink);font-family:'Noto Serif TC',serif;padding-bottom:90px;}
+
+/* Header */
+.hd{background:var(--ink);color:var(--cream);padding:18px 40px;display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid var(--accent);}
+.hd-brand{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:.22em;color:var(--light);margin-bottom:3px;}
+.hd h1{font-size:18px;font-weight:600;}
+.hd-meta{text-align:right;font-size:11px;color:var(--light);font-family:'DM Mono',monospace;line-height:1.9;}
+
+/* Instruction */
+.inst{background:var(--cream);border-bottom:1px solid var(--rule);padding:11px 40px;font-size:13px;color:var(--mid);line-height:1.6;}
+.inst strong{color:var(--ink);}
+
+/* Page tabs */
+.tabs{background:var(--cream);border-bottom:2px solid var(--rule);padding:0 40px;display:flex;gap:0;overflow-x:auto;}
+.tab{font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.06em;padding:10px 16px;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;white-space:nowrap;color:var(--light);transition:all .15s;}
+.tab:hover{color:var(--mid);}
+.tab.active{color:var(--ink);border-bottom-color:var(--ink);font-weight:500;}
+.tab.done{color:var(--pass);}
+.tab.done.active{border-bottom-color:var(--pass);}
+
+/* Progress */
+.prog{background:var(--cream);border-bottom:1px solid var(--rule);padding:9px 40px;display:flex;align-items:center;gap:12px;}
+.prog-lbl{font-family:'DM Mono',monospace;font-size:11px;color:var(--light);white-space:nowrap;}
+.prog-track{flex:1;height:2px;background:var(--rule);border-radius:2px;overflow:hidden;}
+.prog-fill{height:100%;background:var(--ink);transition:width .4s;}
+.prog-pct{font-family:'DM Mono',monospace;font-size:11px;color:var(--ink);font-weight:500;min-width:40px;text-align:right;}
+
+/* Main */
+.main{max-width:900px;margin:0 auto;padding:28px 20px;}
+.page{display:none;}.page.active{display:block;}
+
+/* Card */
+.card{background:var(--cream);border:1px solid var(--rule);border-left:3px solid transparent;border-radius:2px;margin-bottom:24px;overflow:hidden;transition:box-shadow .2s;}
+.card:hover{box-shadow:0 4px 22px rgba(26,26,46,.07);}
+.card.pass{border-left-color:var(--pass);}
+.card.fail{border-left-color:var(--accent);}
+
+/* Card header */
+.c-hd{padding:13px 20px 11px;border-bottom:1px solid var(--rule);display:flex;align-items:flex-start;gap:11px;}
+.c-num{font-family:'DM Mono',monospace;font-size:11px;color:var(--light);letter-spacing:.1em;padding-top:2px;white-space:nowrap;}
+.c-meta{flex:1;}
+.tags{display:flex;gap:5px;margin-bottom:6px;flex-wrap:wrap;}
+.tag{font-family:'DM Mono',monospace;font-size:10px;padding:2px 7px;border-radius:2px;border:1px solid;}
+.tl{color:var(--mid);border-color:var(--rule);background:var(--page);}
+.td{color:var(--gold);border-color:#e8d89a;background:#fdf9ec;}
+.tc{color:var(--blue);border-color:#aed6f1;background:#eaf4fb;}
+.q-text{font-size:15.5px;font-weight:600;line-height:1.5;}
+.badge{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:.1em;padding:3px 8px;border-radius:2px;font-weight:500;display:none;white-space:nowrap;}
+.badge.pass{background:var(--pass-bg);color:var(--pass);display:inline-block;}
+.badge.fail{background:var(--fail-bg);color:var(--accent);display:inline-block;}
+
+/* Chart */
+.c-chart{padding:10px 20px 16px;border-bottom:1px solid var(--rule);background:white;}
+
+/* Score */
+.c-score{padding:13px 20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+.c-sq{font-size:13px;color:var(--mid);flex:1;min-width:160px;line-height:1.6;}
+.c-sq strong{color:var(--ink);}
+.c-btns{display:flex;gap:8px;}
+.btn-s{font-family:'Noto Serif TC',serif;font-size:13px;padding:7px 17px;border-radius:2px;border:1px solid;cursor:pointer;transition:all .15s;font-weight:600;}
+.bp{color:var(--pass);border-color:var(--pass);background:white;}
+.bp:hover,.bp.on{background:var(--pass);color:white;}
+.bf{color:var(--accent);border-color:var(--accent);background:white;}
+.bf:hover,.bf.on{background:var(--accent);color:white;}
+
+/* Fail reason */
+.c-fail{padding:0 20px 14px;display:none;}
+.c-fail.show{display:block;}
+.c-fail label{font-size:11px;color:var(--light);font-family:'DM Mono',monospace;letter-spacing:.07em;display:block;margin-bottom:5px;}
+.c-fail select{width:100%;padding:7px 10px;border:1px solid var(--rule);border-radius:2px;font-family:'Noto Serif TC',serif;font-size:13px;background:white;appearance:none;cursor:pointer;}
+.c-fail textarea{width:100%;margin-top:6px;padding:7px 10px;border:1px solid var(--rule);border-radius:2px;font-family:'Noto Serif TC',serif;font-size:13px;resize:vertical;min-height:44px;background:white;}
+.c-fail textarea::placeholder{color:var(--light);}
+
+/* Page nav */
+.page-nav{display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding-top:16px;border-top:1px solid var(--rule);}
+.btn-nav{font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.08em;padding:9px 20px;border-radius:2px;border:1px solid var(--rule);cursor:pointer;background:white;color:var(--mid);transition:all .15s;}
+.btn-nav:hover{border-color:var(--ink);color:var(--ink);}
+.btn-nav:disabled{opacity:.3;pointer-events:none;}
+.btn-next-pg{background:var(--ink);color:var(--cream);border-color:var(--ink);}
+.btn-next-pg:hover{opacity:.85;}
+.pg-indicator{font-family:'DM Mono',monospace;font-size:11px;color:var(--light);}
+
+/* Summary */
+.summ{background:var(--ink);color:var(--cream);border-radius:2px;padding:26px 30px;margin-top:8px;display:none;}
+.summ.show{display:block;}
+.summ h3{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:var(--light);margin-bottom:16px;}
+.summ-g{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-bottom:20px;}
+.sv{font-size:34px;font-weight:700;line-height:1;margin-bottom:4px;font-family:'DM Mono',monospace;}
+.sv.g{color:#5dbb87;}.sv.r{color:#e87c74;}
+.sl{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:.1em;color:var(--light);text-transform:uppercase;}
+.summ-a{display:flex;gap:10px;}
+.btn-e{font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.08em;padding:9px 18px;border-radius:2px;cursor:pointer;border:1px solid;transition:all .15s;text-transform:uppercase;}
+.be-csv{background:var(--accent);color:white;border-color:var(--accent);}
+.be-csv:hover{opacity:.85;}
+.be-rst{background:transparent;color:var(--light);border-color:#3d3d5c;}
+.be-rst:hover{border-color:var(--cream);color:var(--cream);}
+
+/* Toast */
+.toast{position:fixed;top:72px;left:50%;transform:translateX(-50%) translateY(-8px);background:var(--accent);color:white;font-family:'DM Mono',monospace;font-size:12px;letter-spacing:.06em;padding:10px 20px;border-radius:3px;box-shadow:0 4px 16px rgba(0,0,0,.18);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:999;white-space:nowrap;}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+/* Sticky */
+.sticky{position:fixed;bottom:0;left:0;right:0;background:var(--cream);border-top:1px solid var(--rule);padding:11px 40px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 -4px 16px rgba(26,26,46,.06);z-index:100;}
+.st-txt{font-family:'DM Mono',monospace;font-size:11px;color:var(--light);}
+.st-txt span{color:var(--ink);font-weight:500;}
+.btn-sub{font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;padding:10px 24px;background:var(--ink);color:var(--cream);border:none;border-radius:2px;cursor:pointer;transition:opacity .15s;opacity:.3;pointer-events:none;}
+.btn-sub.ready{opacity:1;pointer-events:all;}
+.btn-sub.ready:hover{opacity:.82;}
+</style>
+</head>
+<body>
+
+<header class="hd">
+  <div>
+    <div class="hd-brand">Arvis · Internal UAT · 圖表回應正確率驗收</div>
+    <h1>評審問卷（全 40 題）</h1>
+  </div>
+  <div class="hd-meta">
+    <div>版本 V4.0 &nbsp;|&nbsp; 共 8 頁 × 5 題</div>
+    <div>評審：________________</div>
+    <div>日期：________________</div>
+  </div>
+</header>
+
+<div class="inst">
+  請以<strong>真實使用者</strong>角度評分。判斷標準只有一個：<strong>「如果這是我自己問的問題，這張圖符合我心裡的期待嗎？」</strong>
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="tabs" id="tabBar"></div>
+
+<div class="prog">
+  <div class="prog-lbl">整體進度</div>
+  <div class="prog-track"><div class="prog-fill" id="pFill" style="width:0%"></div></div>
+  <div class="prog-pct" id="pPct">0 / 40</div>
+</div>
+
+<div class="main" id="mainArea"></div>
+
+<div class="sticky">
+  <div class="st-txt">已完成 <span id="dc">0</span> / 40 題</div>
+  <button class="btn-sub" id="subBtn" onclick="submitAll()">確認送出 · 下載 CSV</button>
+</div>
+
+<script>
+// ════════════════════════════════════════════════════
+// 題目資料
+// ════════════════════════════════════════════════════
+const QUESTIONS = [
+  // L1
+  {id:'Q01',lv:'L1',dom:'財務',  q:'顯示上個月的總營收',           chart:'bar_compare'},
+  {id:'Q02',lv:'L1',dom:'財務',  q:'今年到目前為止的毛利率是多少？', chart:'line_ytd'},
+  {id:'Q03',lv:'L1',dom:'財務',  q:'上一季的總費用是多少？',         chart:'bar_4q'},
+  {id:'Q04',lv:'L1',dom:'財務',  q:'目前的應收帳款總金額是多少？',   chart:'bar_compare'},
+  {id:'Q05',lv:'L1',dom:'財務',  q:'本月的營業利益率是多少？',       chart:'line_alert'},
+  {id:'Q06',lv:'L1',dom:'供應鏈',q:'目前庫存總金額是多少？',         chart:'bar_compare'},
+  {id:'Q07',lv:'L1',dom:'供應鏈',q:'列出所有庫存低於安全水位的產品', chart:'bar_h_threshold'},
+  {id:'Q08',lv:'L1',dom:'供應鏈',q:'上個月的平均存貨週轉天數（DIO）是多少？', chart:'bar_compare'},
+  {id:'Q09',lv:'L1',dom:'供應鏈',q:'目前有多少筆訂單尚未出貨？',    chart:'bar_compare'},
+  {id:'Q10',lv:'L1',dom:'供應鏈',q:'上個月的準時交貨率是多少？',    chart:'gauge_rate'},
+  {id:'Q11',lv:'L1',dom:'製造',  q:'上週的平均直通率（FPY）是多少？',chart:'line_weekly'},
+  {id:'Q12',lv:'L1',dom:'製造',  q:'本月的設備稼動率（OEE）是多少？',chart:'gauge_rate'},
+  {id:'Q13',lv:'L1',dom:'製造',  q:'上個月的報廢總金額是多少？',    chart:'bar_compare'},
+  {id:'Q14',lv:'L1',dom:'製造',  q:'目前有多少張工單正在進行中？',  chart:'bar_compare'},
+  {id:'Q15',lv:'L1',dom:'製造',  q:'列出本月所有逾期未完工的工單',  chart:'bar_h_overdue'},
+  {id:'Q16',lv:'L1',dom:'製造',  q:'上週各產線的產量各是多少？',    chart:'bar_lines'},
+  // L2
+  {id:'Q17',lv:'L2',dom:'財務',  q:'依據營收排名，列出前十大客戶',  chart:'bar_h_top10'},
+  {id:'Q18',lv:'L2',dom:'財務',  q:'比較今年與去年各季度的毛利率趨勢', chart:'line_2y'},
+  {id:'Q19',lv:'L2',dom:'財務',  q:'統計各部門今年的費用佔比',      chart:'pie'},
+  {id:'Q20',lv:'L2',dom:'財務',  q:'哪些客戶的應收帳款已超過 60 天？', chart:'bar_h_ar60'},
+  {id:'Q21',lv:'L2',dom:'財務',  q:'顯示過去 12 個月的營收趨勢',   chart:'line_12m'},
+  {id:'Q22',lv:'L2',dom:'財務',  q:'比較各產品線的毛利率高低',      chart:'bar_h_margin'},
+  {id:'Q23',lv:'L2',dom:'供應鏈',q:'哪個供應商的交貨延遲次數最多？',chart:'bar_h_delay'},
+  {id:'Q24',lv:'L2',dom:'供應鏈',q:'統計各倉庫的庫存周轉天數比較', chart:'bar_wh'},
+  {id:'Q25',lv:'L2',dom:'供應鏈',q:'列出過去三個月採購金額最高的前五大供應商', chart:'bar_h_top5'},
+  {id:'Q26',lv:'L2',dom:'供應鏈',q:'各產品類別的庫存金額佔比是多少？', chart:'pie_inv'},
+  {id:'Q27',lv:'L2',dom:'供應鏈',q:'顯示過去半年的存貨週轉天數趨勢', chart:'line_6m'},
+  {id:'Q28',lv:'L2',dom:'供應鏈',q:'各地區的訂單數量與營收比較',   chart:'bar_dual'},
+  {id:'Q29',lv:'L2',dom:'製造',  q:'各產線過去一個月的 OEE 比較',  chart:'bar_oee'},
+  {id:'Q30',lv:'L2',dom:'製造',  q:'顯示過去六個月各廠區的報廢率趨勢', chart:'line_multi_scrap'},
+  {id:'Q31',lv:'L2',dom:'製造',  q:'哪個產品的退貨率最高？列出前五名', chart:'bar_h_return'},
+  {id:'Q32',lv:'L2',dom:'製造',  q:'比較各班別的每日平均產量',     chart:'bar_shift'},
+  {id:'Q33',lv:'L2',dom:'製造',  q:'統計本季各設備的停機次數與停機時數', chart:'bar_dual_downtime'},
+  {id:'Q34',lv:'L2',dom:'製造',  q:'顯示過去三個月直通率（FPY）的每週趨勢', chart:'line_fpy_weekly'},
+  // L3
+  {id:'Q35',lv:'L3',dom:'財務',  q:'找出高營收但低毛利的產品',     chart:'scatter_margin'},
+  {id:'Q36',lv:'L3',dom:'財務',  q:'哪些客戶快要流失了？',         chart:'bar_h_churn'},
+  {id:'Q37',lv:'L3',dom:'供應鏈',q:'找出庫存很不健康的產品',       chart:'scatter_inv'},
+  {id:'Q38',lv:'L3',dom:'供應鏈',q:'哪些供應商讓我們的風險最高？', chart:'scatter_risk'},
+  {id:'Q39',lv:'L3',dom:'製造',  q:'哪條產線最需要我關注？',       chart:'radar'},
+  {id:'Q40',lv:'L3',dom:'製造',  q:'找出最近品質異常最集中的時段與產線', chart:'heatmap'},
+];
+
+const C={ink:'#1a1a2e',mid:'#3d3d5c',light:'#7b7b9a',rule:'#dcdce8',accent:'#c0392b',pass:'#1a6b3c',gold:'#b8972a',blue:'#2471a3',teal:'#1a7a7a'};
+const BT={fontFamily:'Noto Serif TC,serif',color:C.mid};
+
+// ════════════════════════════════════════════════════
+// 圖表 option 工廠
+// ════════════════════════════════════════════════════
+function chartOption(q){
+  const t=q.chart;
+
+  // ── bar_compare：單指標 + 前期 + 去年同期 ────────
+  if(t==='bar_compare'){
+    const labels={'Q01':['去年同月\n2024-04','上上個月\n2025-02','本月\n2025-04'],'Q04':['去年同月','上上個月','本月'],'Q06':['上上個月','上個月','本月'],'Q08':['去年同月','上上個月','上個月'],'Q09':['前兩個月','上個月','本月'],'Q13':['去年同月','上上個月','上個月'],'Q14':['30天前','14天前','今天']};
+    const vals={'Q01':[780000,790000,840000],'Q04':[4200000,3800000,4500000],'Q06':[22000000,23000000,24700000],'Q08':[48,52,45],'Q09':[38,42,35],'Q13':[320000,290000,410000],'Q14':[18,22,25]};
+    const units={'Q01':'元','Q04':'元','Q06':'元','Q08':'天','Q09':'筆','Q13':'元','Q14':'張'};
+    const fmt={'Q01':v=>(v/10000).toFixed(0)+'萬','Q04':v=>(v/10000).toFixed(0)+'萬','Q06':v=>(v/10000).toFixed(0)+'萬','Q08':v=>v+'天','Q09':v=>v+'筆','Q13':v=>(v/10000).toFixed(0)+'萬','Q14':v=>v+'張'};
+    const lb=labels[q.id]||['去年同月','上個月','本月'];
+    const vl=vals[q.id]||[80,90,95];
+    const fn=fmt[q.id]||(v=>v);
+    return{backgroundColor:'white',tooltip:{trigger:'axis',axisPointer:{type:'shadow'}},grid:{left:'7%',right:'6%',top:30,bottom:44,containLabel:true},
+      xAxis:{type:'category',data:lb,axisLabel:{...BT,fontSize:11,lineHeight:16},axisLine:{lineStyle:{color:C.rule}},axisTick:{show:false}},
+      yAxis:{type:'value',axisLabel:{...BT,fontSize:10,formatter:fn},splitLine:{lineStyle:{color:C.rule,type:'dashed'}},axisLine:{show:false},axisTick:{show:false}},
+      series:[{type:'bar',barMaxWidth:80,data:[
+        {value:vl[0],itemStyle:{color:'#aed6f1',borderRadius:[2,2,0,0]}},
+        {value:vl[1],itemStyle:{color:'#c8c8d8',borderRadius:[2,2,0,0]}},
+        {value:vl[2],itemStyle:{color:C.ink,borderRadius:[2,2,0,0]}},
+      ],label:{show:true,position:'top',formatter:p=>fn(p.value),fontSize:11,color:p=>p.dataIndex===2?C.ink:C.mid,fontWeight:p=>p.dataIndex===2?'bold':'normal'}}],textStyle:BT};
+  }
+
+  // ── line_ytd：YTD 每月折線 + 去年同期 ────────────
+  if(t==='line_ytd'){
+    const ms=['1月','2月','3月','4月（本月）'];
+    return{backgroundColor:'white',tooltip:{trigger:'axis'},legend:{data:['今年','去年同期'],top:4,textStyle:BT,itemWidth:12},grid:{left:'7%',right:'6%',top:32,bottom:36,containLabel:true},
+      xAxis:{type:'category',data:ms,axisLabel:{...BT,fontSize:11},axisLine:{lineStyle:{color:C.rule}},axisTick:{show:false}},
+      yAxis:{type:'value',min:28,max:42,name:'%',nameTextStyle:{...BT,fontSize:10},axisLabel:{...BT,fontSize:10,formatter:'{value}%'},splitLine:{lineStyle:{color:C.rule,type:'dashed'}},axisLine:{show:false},axisTick:{show:false}},
+      series:[
+        {name:'今年',type:'line',data:[33.1,34.5,33.8,34.2],lineStyle:{color:C.pass,width:2.5},itemStyle:{color:C.pass},symbol:'circle',symbolSize:7,label:{show:true,position:'top',formatter:p=>p.value+'%',fontSize:10,color:C.pass}},
+        {name:'去年同期',type:'line',data:[30.2,31.1,30.5,29.8],lineStyle:{color:C.light,width:1.5,type:'dashed'},itemStyle:{color:C.light},symbol:'circle',symbolSize:5},
+      ],textStyle:BT};
+  }
+
+  // ── bar_4q：四季長條 ──────────────────────────────
+  if(t==='bar_4q'){
+    return{backgroundColor:'white',tooltip:{trigger:'axis',axisPointer:{type:'shadow'}},grid:{left:'7%',right:'8%',top:24,bottom:36,containLabel:true},
+      xAxis:{type:'category',data:['2024 Q1','2024 Q2','2024 Q3','2024 Q4\n（上一季）'],axisLabel:{...BT,fontSize:11,lineHeight:16},axisLine:{lineStyle:{color:C.rule}},axisTick:{show:false}},
+      yAxis:{type:'value',min:2600000,max:3400000,axisLabel:{...BT,fontSize:10,formatter:v=>(v/10000).toFixed(0)+'萬'},splitLine:{lineStyle:{color:C.rule,type:'dashed'}},axisLine:{show:false},axisTick:{show:false}},
+      series:[{type:'bar',barMaxWidth:90,data:[
+        {value:2950000,itemStyle:{color:'#d0d0e0',borderRadius:[2,2,0,0]}},
+        {value:3100000,itemStyle:{color:'#b4b4cc',borderRadius:[2,2,0,0]}},
+        {value:3050000,itemStyle:{color:'#9898b6',borderRadius:[2,2,0,0]}},
+        {value:3200000,itemStyle:{color:C.ink,borderRadius:[2,2,0,0]}},
+      ],label:{show:true,position:'top',formatter:p=>(p.value/10000).toFixed(1)+'萬',fontSize:11,color:p=>p.dataIndex===3?C.ink:C.mid,fontWeight:p=>p.dataIndex===3?'bold':'normal'},
+      markLine:{silent:true,symbol:'none',data:[{type:'average'}],lineStyle:{color:C.gold,type:'dashed',width:1.5},label:{formatter:'均值 {c}',color:C.gold,fontSize:10,position:'insideEndTop'}}}],textStyle:BT};
+  }
+
+  // ── line_alert：折線 + 警戒線 ─────────────────────
+  if(t==='line_alert'){
+    return{backgroundColor:'white',tooltip:{trigger:'axis'},grid:{left:'7%',right:'10%',top:24,bottom:36,containLabel:true},
+      xAxis:{type:'category',data:['12月','1月','2月','3月（本月）'],axisLabel:{...BT,fontSize:11},axisLine:{lineStyle:{color:C.rule}},axisTick:{show:false}},
+      yAxis:{type:'value',min:0,max:15,name:'%',nameTextStyle:{...BT,fontSize:10},axisLabel:{...BT,fontSize:10,formatter:'{value}%'},splitLine:{lineStyle:{color:C.rule,type:'dashed'}},axisLine:{show:false},axisTick:{show:false}},
+      series:[{type:'line',data:[11.2,9.8,7.1,4.1],lineStyle:{color:C.accent,width:2.5},itemStyle:{color:C.accent},symbol:'circle',symbolSize:8,
+        label:{show:true,position:'top',formatter:p=>p.value+'%',fontSize:11,fontWeight:'bold',color:C.accent},
+        areaStyle:{color:{type:'linear',x:0,y:0,x2:0,y2:1,colorStops:[{offset:0,color:'rgba(192,57,43,0.13)'},{offset:1,color:'rgba(192,57,43,0)'}]}},
+        markLine:{silent:true,symbol:'none',data:[
+          {yAxis:5,lineStyle:{color:C.accent,type:'dashed',width:1.5},label:{formatter:'警戒 5%',color:C.accent,fontSize:10,position:'insideEndTop'}},
+          {yAxis:10,lineStyle:{color:C.pass,type:'dashed',width:1.5},label:{formatter:'目標 10%',color:C.pass,fontSize:10,position:'insideEndTop'}},
+        ]},
+        markPoint:{data:[{coord:[3,4.1],symbol:'pin',symbolSize:34,itemStyle:{color:C.accent},label:{formatter:'⚠',fontSize:13,color:'white'}}]},
+      }],textStyle:BT};
+  }
+
+  // ── bar_h_threshold：水平長條 + 安全水位線 ─────────
+  if(t==='bar_h_threshold'){
+    const items=['原料A','零件B','零件C','包材D','原料E'];
+    const curr=[12,8,5,18,3];const safe=[20,15,10,25,8];
+    return{backgroundColor:'white',tooltip:{trigger:'axis',axisPointer:{type:'shadow'}},grid:{left:'8%',right:'10%',top:16,bottom:16,containLabel:true},
+      xAxis:{type:'value',axisLabel:{...BT,fontSize:10},splitLine:{lineStyle:{color:C.rule,type:'dashed'}},axisLine:{show:false},axisTick:{show:false}},
+      yAxis:{type:'category',data:items,axisLabel:{...BT,fontSize:11},axisLine:{lineStyle:{color:C.rule}},axisTick:{show:false},inverse:false},
+      series:[
+        {name:'目前庫存',type:'bar',data:curr.map(v=>({value:v,itemStyle:{color:C.accent,borderRadius:[0,2,2,0]}})),barMaxWidth:28,label:{show:true,position:'right',formatter:p=>p.value+'箱',fontSize:10,color:C.accent}},
+        {name:'安全水位',type:'bar',data:safe.map(v=>({value:v,itemStyle:{color:'rgba(220,220,232,0.5)',borderRadius:[0,2,2,0]}})),barMaxWidth:28,barGap:'-100%',z:0},
+      ],textStyle:BT};
+  }
+
+  // ── gauge_rate：Gauge 比率 ─────────────────────────
+  if(t==='gauge_rate'){
+    const vals={'Q10':{v:91.3,name:'準時交貨率',unit:'%',good:95,warn:85},'Q12':{v:78.5,name:'設備稼動率 OEE',unit:'%',good:85,warn:70}};
+    const d=vals[q.id]||{v:85,name:'達成率',unit:'%',good:90,warn:75};
+    const pctGood=d.good/100,pctWarn=d.warn/100;
+    return{backgroundColor:'white',
+      series:[{type:'gauge',center:['50%','62%'],radius:'82%',min:0,max:100,startAngle:200,endAngle:-20,splitNumber:5,
+        axisLine:{lineStyle:{width:22,color:[[pctWarn,'#fde8e8'],[pctGood,'#fdf9e0'],[1,'#eaf5ee']]}},
+        axisTick:{show:false},splitLine:{show:false},
+        axisLabel:{distance:30,fontSize:10,color:C.light,formatter:v=>v+'%'},
+        pointer:{itemStyle:{color:d.v>=d.good?C.pass:d.v>=d.warn?C.gold:C.accent},length:'65%',width:5},
+        anchor:{show:true,size:10,itemStyle:{color:C.ink}},
+        title:{offsetCenter:[0,'62%'],fontSize:12,color:C.light},
+        detail:{valueAnimation:true,formatter:v=>v+'%\n(目標 '+d.good+'%)',fontSize:28,fontWeight:'bold',color:d.v>=d.good?C.pass:d.v>=d.warn?C.gold:C.accent,offsetCenter:[0,'26%'],lineHeight:34},
+        data:[{value:d.v,name:d.name}],
+      }],textStyle:BT,backgroundColor:'white'};
+  }
+
+  // ── line_weekly：週折線 ───────────────────────────
+  if(t==='line_weekly'){
+    return{backgroundColor:'white',tooltip:{trigger:'axis'},grid:{left:'7%',right:'8%',top:24,bottom:36,containLabel:true},
+      xAxis:{type:'category',data:['W-4','W-3','W-2','W-1','本週'],axisLabel:{...BT,fontSize:11},axisLine:{lineStyle:{color:C.rule}},axisTick:{show:false}},
+      yAxis:{type:'value',min:85,max:100,name:'%',nameTextStyle:{...BT,fontSize:10},axisLabel:{...BT,fontSize:10,formatter:'{value}%'},splitLine:{lineStyle:{color:C.rule,type:'dashed'}},axisLine:{show:false},axisTick:{show:false}},
+      series:[{type:'line',data:[93.2,91.8,94.1,92.5,93.7],lineStyle:{color:C.blue,width:2.5},itemStyle:{color:C.blue},symbol:'circle',symbolSize:7,
+        label:{show:true,position:'top',formatter:p=>p.value+'%',fontSize:10,color:C.blue},
+        markLine:{silent:true,symbol:'none',data:[{yAxis:95,lineStyle:{color:C.pass,type:'dashed',width:1.5},label:{formatter:'目標 95%',color:C.pass,fontSize:10,position:'insideEndTop'}}]},
+      }],textStyle:BT};
+  }
+
+  // ── bar_h_overdue：水平長條 逾期工單 ─────────────
+  if(t==='bar_h_overdue'){
+    const wo=['WO-2301','WO-2298','WO-2285','WO-2271','WO-2265'];
+    const days=[12,8,7,5,3];
+    return{backgroundColor:'white',tooltip:{trigger:'axis',axisPointer:{type:'shadow'}},grid:{left:'10%',right:'10%',top:16,bottom:16,containLabel:true},
+      xAxis:{type:'value',name:'逾期天數',nameTextStyle:{...BT,fontSize:10},axisLabel:{...BT,fontSize:10},splitLine:{lineStyle:{color:C.rule,type:'dashed'}},axisLine:{show:false},axisTick:{show:false}},
+      yAxis:{type:'category',data:wo,axisLabel:{...BT,fontSize:11},axisLine:{lineStyle:{color:C.rule}},axisTick:{show:false}},
+      series:[{type:'bar',data:days.map((v,i)=>({value:v,itemStyle:{color:i===0?C.accent:i<3?C.gold:'#9898b6',borderRadius:[0,2,2,0]}})),barMaxWidth:28,
+        label:{show:true,position:'right',formatter:p=>p.value+'天',fontSize:10}}],textStyle:BT};
+  }
+
+  // ── bar_lines：各產線長條 ─────────────────────────
+  if(t==='bar_lines'){
+    return{backgroundColor:'white',tooltip:{trigger:'axis',axisPointer:{type:'shadow'}},grid:{left:'7%',right:'6%',top:24,bottom:36,containLabel:true},
+      xAxis:{type:'category',data:['L1產線','L2產線','L3產線','L4產線','L5產線'],axisLabel:{...BT,fontSize:11},axisLine:{lineStyle:{color:C.rule}},axisTick:{show:false}},
+      yAxis:{type:'value',name:'件',nameTextStyle:{...BT,fontSize:10},axisLabel:{...BT,fontSize:10,formatter:v=>v+'件'},splitLine:{lineStyle:{color:C.rule,type:'dashed'}},axisLine:{show:false},axisTick:{show:false}},
+      series:[{type:'bar',barMaxWidth:70,data:[
+        {value:2840,itemStyle:{color:'#5b9bd5',borderRadius:[2,2,0,0]}},
+        {value:3120,itemStyle:{color:C.pass,borderRadius:[2,2,0,0]}},
+        {value:2650,itemStyle:{color:'#9898b6',borderRadius:[2,2,0,0]}},
+        {value:3050,itemStyle:{color:C.blue,borderRadius:[2,2,0,0]}},
+        {value:2780,itemStyle:{color:C.gold,borderRadius:[2,2,0,0]}},
+      ],label:{show:true,position:'top',formatter:p=>p.value,fontSize:11,color:p=>p.dataIndex===1?C.pass:C.mid},
+      markLine:{silent:true,symbol:'none',data:[{type:'average'}],lineStyle:{color:C.accent,type:'dashed',width:1.5},label:{formatter:'平均 {c}件',color:C.accent,fontSize:10,position:'insideEndTop'}}}],textStyle:BT};
+  }
+
+  // ── bar_h_top10：前十大客戶水平長條 ─────────────
+  if(t==='bar_h_top10'){
+    const names=['客戶A','客戶B','客戶C','客戶D','客戶E','客戶F','客戶G','客戶H','客戶I','客戶J'];
+    const vals=[4800,4200,3900,3500,3100,2800,2500,2200,1900,1600];
+    return{backgroundColor:'white',tooltip:{trigger:'axis',axisPointer:{type:'shadow'}},grid:{left:'8%',right:'10%',top:16,bottom:16,containLabel:true},
+      xAxis:{type:'value',axisLabel:{...BT,fontSize:10,formatter:v=>(v/1000).toFixed(0)+'K'},splitLine:{lineStyle:{color:C.rule,type:'dashed'}},axisLine:{show:false},axisTick:{show:false}},
+      yAxis:{type:'category',data:names,axisLabel:{...BT,fontSize:11},axisLine:{lineStyle:{color:C.rule}},axisTick:{show:false},inverse:true},
+      series:[{type:'bar',data:vals.map((v,i)=>({value:v,itemStyle:{color:i===0?C.ink:i<3?C.mid:'#b0b0c8',borderRadius:[0,2,2,0]}})),barMaxWidth:28,
+        label:{show:true,position:'right',formatter:p=>(p.value/1000).toFixed(1)+'K',fontSize:10}}],textStyle:BT};
+  }
+
+  // ── line_2y：今年vs去年各季折線 ──────────────────
+  if(t==='line_2y'){
+    return{backgroundColor:'white',tooltip:{trigger:'axis'},legend:{data:['今年','去年'],top:4,textStyle:BT,itemWidth:12},grid:{left:'7%',right:'6%',top:32,bottom:36,containLabel:true},
+      xAxis:{type:'category',data:['Q1','Q2','Q3','Q4'],axisLabel:{...BT,fontSize:12},axisLine:{lineStyle:{color:C.rule}},axisTick:{show:false}},
+      yAxis:{type:'value',min:25,max:45,name:'%',nameTextStyle:{...BT,fontSize:10},axisLabel:{...BT,fontSize:10,formatter:'{value}%'},splitLine:{lineStyle:{color:C.rule,type:'dashed'}},axisLine:{show:false},axisTick:{show:false}},
+      series:[
+        {name:'今年',type:'line',data:[33.1,34.5,null,null],lineStyle:{color:C.pass,width:2.5},itemStyle:{color:C.pass},symbol:'circle',symbolSize:7,label:{show:true,position:'top',formatter:p=>p.value!=null?p.value+'%':'',fontSize:10,color:C.pass},connectNulls:false},
+        {name:'去年',type:'line',data:[30.2,31.1,32.4,29.8],lineStyle:{color:C.light,width:1.5,type:'dashed'},itemStyle:{color:C.light},symbol:'circle',symbolSize:5},
+      ],textStyle:BT};
+  }
+
+  // ── pie：圓餅圖 ───────────────────────────────────
+  if(t==='pie'||t==='pie_inv'){
+    const isPie=t==='pie';
+    const data=isPie?
+      [{name:'製造部',value:38},{name:'業務部',value:22},{name:'管理部',value:18},{name:'研發部',value:14},{name:'其他',value:8}]:
+      [{name:'原物料',value:42},{name:'半成品',value:28},{name:'成品',value:20},{name:'包材',value:10}];
+    const clrs=isPie?['#1a1a2e','#3d3d5c','#7b7b9a','#b8972a','#dcdce8']:['#1a1a2e','#2471a3','#b8972a','#dcdce8'];
+    return{backgroundColor:'white',tooltip:{trigger:'item',formatter:'{b}: {d}%'},
+      series:[{type:'pie',radius:['35%','68%'],center:['50%','52%'],data:data.map((d,i)=>({...d,itemStyle:{color:clrs[i]}})),
+        label:{fontSize:11,color:C.mid,formatter:'{b}\n{d}%'},labelLine:{length:12,length2:8}}],textStyle:BT};
+  }
+
+  // ── bar_h_ar60：應收逾60天 ────────────────────────
+  if(t==='bar_h_ar60'){
+    const c=['客戶X','客戶Y','客戶Z','客戶W','客戶V'];const d=[850000,620000,490000,380000,210000];
+    return{backgroundColor:'white',tooltip:{trigger:'axis',axisPointer:{type:'shadow'}},grid:{left:'8%',right:'10%',top:16,bottom:16,containLabel:true},
+      xAxis:{type:'value',axisLabel:{...BT,fontSize:10,formatter:v=>(v/10000).toFixed(0)+'萬'},splitLine:{lineStyle:{color:C.rule,type:'dashed'}},axisLine:{show:false},axisTick:{show:false}},
+      yAxis:{type:'category',data:c,axisLabel:{...BT,fontSize:11},axisLine:{lineStyle:{color:C.rule}},axisTick:{show:false},inverse:true},
+      series:[{type:'bar',data:d.map((v,i)=>({value:v,itemStyle:{color:i<2?C.accent:C.gold,borderRadius:[0,2,2,0]}})),barMaxWidth:28,
+        label:{show:true,position:'right',formatter:p=>(p.value/10000).toFixed(0)+'萬',fontSize:10}}],textStyle:BT};
+  }
+
+  // ── line_12m：12個月折線 ──────────────────────────
+  if(t==='line_12m'){
+    const ms=['4月','5月','6月','7月','8月','9月','10月','11月','12月','1月','2月','3月'];
+    const vs=[780,820,850,810,890,930,870,950,1020,880,900,840];
+    return{backgroundColor:'white',tooltip:{trigger:'axis'},grid:{left:'7%',right:'5%',top:24,bottom:36,containLabel:true},
+      xAxis:{type:'category',data:ms,axisLabel:{...BT,fontSize:10},axisLine:{lineStyle:{color:C.rule}},axisTick:{show:false}},
+      yAxis:{type:'value',name:'萬元',nameTextStyle:{...BT,fontSize:10},axisLabel:{...BT,fontSize:10,formatter:v=>v+'萬'},splitLine:{lineStyle:{color:C.rule,type:'dashed'}},axisLine:{show:false},axisTick:{show:false}},
+      series:[{type:'line',data:vs,smooth:true,lineStyle:{color:C.ink,width:2.5},itemStyle:{color:C.ink},symbol:'circle',symbolSize:5,
+        areaStyle:{color:{type:'linear',x:0,y:0,x2:0,y2:1,colorStops:[{offset:0,color:'rgba(26,26,46,0.1)'},{offset:1,color:'rgba(26,26,46,0)'}]}},
+        markLine:{silent:true,symbol:'none',data:[{type:'average'}],lineStyle:{color:C.gold,type:'dashed',width:1.5},label:{formatter:'均值 {c}萬',color:C.gold,fontSize:10,position:'insideEndTop'}},
+      }],textStyle:BT};
+  }
+
+  // ── bar_h_margin：產品線毛利率 ────────────────────
+  if(t==='bar_h_margin'){
+    const p=['產品線A','產品線B','產品線C','產品線D','產品線E'];const v=[42.1,38.5,31.2,28.7,22.4];
+    return{backgroundColor:'white',tooltip:{trigger:'axis',axisPointer:{type:'shadow'}},grid:{left:'8%',right:'10%',top:24,bottom:16,containLabel:true},
+      xAxis:{type:'value',min:0,max:50,axisLabel:{...BT,fontSize:10,formatter:v=>v+'%'},splitLine:{lineStyle:{color:C.rule,type:'dashed'}},axisLine:{show:false},axisTick:{show:false}},
+      yAxis:{type:'category',data:p,axisLabel:{...BT,fontSize:11},axisLine:{lineStyle:{color:C.rule}},axisTick:{show:false},inverse:true},
+      series:[{type:'bar',data:v.map((val,i)=>({value:val,itemStyle:{color:val>=35?C.pass:val>=28?C.gold:C.accent,borderRadius:[0,2,2,0]}})),barMaxWidth:28,
+        label:{show:true,position:'right',formatter:p=>p.value+'%',fontSize:10},
+        markLine:{silent:true,symbol:'none',data:[{xAxis:30}],lineStyle:{color:C.accent,type:'dashed',width:1.5},label:{formatter:'目標 30%',color:C.accent,fontSize:10,position:'insideEndTop'}}}],textStyle:BT};
+  }
+
+  // ── bar_h_delay：供應商延遲 ───────────────────────
+  if(t==='bar_h_delay'){
+    const s=['供應商A','供應商B','供應商C','供應商D','供應商E'];const v=[18,14,11,8,5];
+    return{backgroundColor:'white',tooltip:{trigger:'axis',axisPointer:{type:'shadow'}},grid:{left:'8%',right:'10%',top:16,bottom:16,containLabel:true},
+      xAxis:{type:'value',name:'次',nameTextStyle:{...BT,fontSize:10},axisLabel:{...BT,fontSize:10},splitLine:{lineStyle:{color:C.rule,type:'dashed'}},axisLine:{show:false},axisTick:{show:false}},
+      yAxis:{type:'category',data:s,axisLabel:{...BT,fontSize:11},axisLine:{lineStyle:{color:C.rule}},axisTick:{show:false},inverse:true},
+      series:[{type:'bar',data:v.map((val,i)=>({value:val,itemStyle:{color:i===0?C.accent:i<2?C.gold:'#b0b0c8',borderRadius:[0,2,2,0]}})),barMaxWidth:28,
+        label:{show:true,position:'right',formatter:p=>p.value+'次',fontSize:10}}],textStyle:BT};
+  }
+
+  // ── bar_wh：各倉庫DIO ─────────────────────────────
+  if(t==='bar_wh'){
+    return{backgroundColor:'white',tooltip:{trigger:'axis',axisPointer:{type:'shadow'}},grid:{left:'7%',right:'8%',top:24,bottom:36,containLabel:true},
+      xAxis:{type:'category',data:['台北倉','台中倉','高雄倉','新竹倉'],axisLabel:{...BT,fontSize:11},axisLine:{lineStyle:{color:C.rule}},axisTick:{show:false}},
+      yAxis:{type:'value',name:'天',nameTextStyle:{...BT,fontSize:10},axisLabel:{...BT,fontSize:10,formatter:v=>v+'天'},splitLine:{lineStyle:{color:C.rule,type:'dashed'}},axisLine:{show:false},axisTick:{show:false}},
+      series:[{type:'bar',barMaxWidth:80,data:[
+        {value:42,itemStyle:{color:C.pass,borderRadius:[2,2,0,0]}},
+        {value:58,itemStyle:{color:C.gold,borderRadius:[2,2,0,0]}},
+        {value:38,itemStyle:{color:C.pass,borderRadius:[2,2,0,0]}},
+        {value:72,itemStyle:{color:C.accent,borderRadius:[2,2,0,0]}},
+      ],label:{show:true,position:'top',formatter:p=>p.value+'天',fontSize:11},
+      markLine:{silent:true,symbol:'none',data:[{yAxis:60}],lineStyle:{color:C.accent,type:'dashed',width:1.5},label:{formatter:'警戒 60天',color:C.accent,fontSize:10,position:'insideEndTop'}}}],textStyle:BT};
+  }
+
+  // ── bar_h_top5：前五大供應商 ──────────────────────
+  if(t==='bar_h_top5'){
+    const s=['供應商X','供應商Y','供應商Z','供應商W','供應商V'];const v=[3800,3200,2700,2100,1500];
+    return{backgroundColor:'white',tooltip:{trigger:'axis',axisPointer:{type:'shadow'}},grid:{left:'8%',right:'10%',top:16,bottom:16,containLabel:true},
+      xAxis:{type:'value',axisLabel:{...BT,fontSize:10,formatter:v=>(v/1000).toFixed(0)+'K'},splitLine:{lineStyle:{color:C.rule,type:'dashed'}},axisLine:{show:false},axisTick:{show:false}},
+      yAxis:{type:'category',data:s,axisLabel:{...BT,fontSize:11},axisLine:{lineStyle:{color:C.rule}},axisTick:{show:false},inverse:true},
+      series:[{type:'bar',data:v.map((val,i)=>({value:val,itemStyle:{color:i===0?C.ink:i<3?C.mid:'#b0b0c8',borderRadius:[0,2,2,0]}})),barMaxWidth:28,
+        label:{show:true,position:'right',formatter:p=>(p.value/1000).toFixed(1)+'K',fontSize:10}}],textStyle:BT};
+  }
+
+  // ── line_6m：六個月折線 ───────────────────────────
+  if(t==='line_6m'){
+    const ms=['10月','11月','12月','1月','2月','3月'];const vs=[48,52,45,58,50,46];
+    return{backgroundColor:'white',tooltip:{trigger:'axis'},grid:{left:'7%',right:'8%',top:24,bottom:36,containLabel:true},
+      xAxis:{type:'category',data:ms,axisLabel:{...BT,fontSize:11},axisLine:{lineStyle:{color:C.rule}},axisTick:{show:false}},
+      yAxis:{type:'value',name:'天',nameTextStyle:{...BT,fontSize:10},axisLabel:{...BT,fontSize:10,formatter:v=>v+'天'},splitLine:{lineStyle:{color:C.rule,type:'dashed'}},axisLine:{show:false},axisTick:{show:false}},
+      series:[{type:'line',data:vs,smooth:true,lineStyle:{color:C.blue,width:2.5},itemStyle:{color:C.blue},symbol:'circle',symbolSize:7,
+        label:{show:true,position:'top',formatter:p=>p.value+'天',fontSize:10,color:C.blue},
+        markLine:{silent:true,symbol:'none',data:[{type:'average'}],lineStyle:{color:C.gold,type:'dashed',width:1.5},label:{formatter:'均值 {c}天',color:C.gold,fontSize:10}},
+      }],textStyle:BT};
+  }
+
+  // ── bar_dual：雙軸（訂單量 + 營收）─────────────────
+  if(t==='bar_dual'||t==='bar_dual_downtime'){
+    const isDT=t==='bar_dual_downtime';
+    const cats=isDT?['設備A','設備B','設備C','設備D','設備E']:['北區','中區','南區','東區'];
+    const b1=isDT?[12,8,15,6,10]:[320,280,190,140];
+    const b2=isDT?[48,32,62,18,40]:[8800,7200,5100,3800];
+    const n1=isDT?'停機次數':'訂單數量';const n2=isDT?'停機時數(h)':'營收(萬)';
+    const u1=isDT?'次':'筆';const u2=isDT?'h':'萬';
+    return{backgroundColor:'white',tooltip:{trigger:'axis'},legend:{data:[n1,n2],top:4,textStyle:BT,itemWidth:12},grid:{left:'8%',right:'8%',top:32,bottom:36,containLabel:true},
+      xAxis:{type:'category',data:cats,axisLabel:{...BT,fontSize:11},axisLine:{lineStyle:{color:C.rule}},axisTick:{show:false}},
+      yAxis:[
+        {type:'value',name:n1,nameTextStyle:{...BT,fontSize:10},axisLabel:{...BT,fontSize:10,formatter:v=>v+u1},splitLine:{lineStyle:{color:C.rule,type:'dashed'}},axisLine:{show:false},axisTick:{show:false}},
+        {type:'value',name:n2,nameTextStyle:{...BT,fontSize:10},axisLabel:{...BT,fontSize:10,formatter:v=>v+u2},splitLine:{show:false},axisLine:{show:false},axisTick:{show:false}},
+      ],
+      series:[
+        {name:n1,type:'bar',data:b1,yAxisIndex:0,barGap:'10%',barCategoryGap:'40%',itemStyle:{color:C.ink,borderRadius:[2,2,0,0]},label:{show:true,position:'top',fontSize:10,color:C.ink}},
+        {name:n2,type:'line',data:b2,yAxisIndex:1,lineStyle:{color:C.accent,width:2},itemStyle:{color:C.accent},symbol:'circle',symbolSize:6},
+      ],textStyle:BT};
+  }
+
+  // ── bar_oee：各產線OEE ────────────────────────────
+  if(t==='bar_oee'){
+    return{backgroundColor:'white',tooltip:{trigger:'axis',axisPointer:{type:'shadow'}},grid:{left:'7%',right:'8%',top:24,bottom:36,containLabel:true},
+      xAxis:{type:'category',data:['L1','L2','L3','L4','L5'],axisLabel:{...BT,fontSize:11},axisLine:{lineStyle:{color:C.rule}},axisTick:{show:false}},
+      yAxis:{type:'value',min:60,max:100,name:'%',nameTextStyle:{...BT,fontSize:10},axisLabel:{...BT,fontSize:10,formatter:v=>v+'%'},splitLine:{lineStyle:{color:C.rule,type:'dashed'}},axisLine:{show:false},axisTick:{show:false}},
+      series:[{type:'bar',barMaxWidth:70,data:[
+        {value:85.2,itemStyle:{color:C.pass,borderRadius:[2,2,0,0]}},
+        {value:78.5,itemStyle:{color:C.gold,borderRadius:[2,2,0,0]}},
+        {value:91.3,itemStyle:{color:C.pass,borderRadius:[2,2,0,0]}},
+        {value:68.4,itemStyle:{color:C.accent,borderRadius:[2,2,0,0]}},
+        {value:82.1,itemStyle:{color:C.pass,borderRadius:[2,2,0,0]}},
+      ],label:{show:true,position:'top',formatter:p=>p.value+'%',fontSize:11},
+      markLine:{silent:true,symbol:'none',data:[{yAxis:85}],lineStyle:{color:C.ink,type:'dashed',width:1.5},label:{formatter:'目標 85%',color:C.ink,fontSize:10,position:'insideEndTop'}}}],textStyle:BT};
+  }
+
+  // ── line_multi_scrap：多線報廢率 ─────────────────
+  if(t==='line_multi_scrap'){
+    const ms=['10月','11月','12月','1月','2月','3月'];
+    return{backgroundColor:'white',tooltip:{trigger:'axis'},legend:{data:['廠區A','廠區B','廠區C'],top:4,textStyle:BT,itemWidth:12},grid:{left:'7%',right:'6%',top:32,bottom:36,containLabel:true},
+      xAxis:{type:'category',data:ms,axisLabel:{...BT,fontSize:11},axisLine:{lineStyle:{color:C.rule}},axisTick:{show:false}},
+      yAxis:{type:'value',name:'%',nameTextStyle:{...BT,fontSize:10},axisLabel:{...BT,fontSize:10,formatter:v=>v+'%'},splitLine:{lineStyle:{color:C.rule,type:'dashed'}},axisLine:{show:false},axisTick:{show:false}},
+      series:[
+        {name:'廠區A',type:'line',data:[2.1,1.8,2.4,2.0,1.9,2.2],lineStyle:{color:C.ink,width:2},itemStyle:{color:C.ink},symbol:'circle',symbolSize:6},
+        {name:'廠區B',type:'line',data:[3.2,2.9,3.5,4.1,3.8,3.2],lineStyle:{color:C.accent,width:2},itemStyle:{color:C.accent},symbol:'circle',symbolSize:6},
+        {name:'廠區C',type:'line',data:[1.5,1.6,1.4,1.8,1.5,1.6],lineStyle:{color:C.pass,width:2},itemStyle:{color:C.pass},symbol:'circle',symbolSize:6},
+      ],textStyle:BT};
+  }
+
+  // ── bar_h_return：退貨率前五 ─────────────────────
+  if(t==='bar_h_return'){
+    const p=['產品P','產品Q','產品R','產品S','產品T'];const v=[5.8,4.2,3.7,2.9,2.1];
+    return{backgroundColor:'white',tooltip:{trigger:'axis',axisPointer:{type:'shadow'}},grid:{left:'8%',right:'10%',top:16,bottom:16,containLabel:true},
+      xAxis:{type:'value',axisLabel:{...BT,fontSize:10,formatter:v=>v+'%'},splitLine:{lineStyle:{color:C.rule,type:'dashed'}},axisLine:{show:false},axisTick:{show:false}},
+      yAxis:{type:'category',data:p,axisLabel:{...BT,fontSize:11},axisLine:{lineStyle:{color:C.rule}},axisTick:{show:false},inverse:true},
+      series:[{type:'bar',data:v.map((val,i)=>({value:val,itemStyle:{color:i===0?C.accent:i<2?C.gold:'#b0b0c8',borderRadius:[0,2,2,0]}})),barMaxWidth:28,
+        label:{show:true,position:'right',formatter:p=>p.value+'%',fontSize:10},
+        markLine:{silent:true,symbol:'none',data:[{xAxis:3}],lineStyle:{color:C.accent,type:'dashed',width:1.5},label:{formatter:'警戒 3%',color:C.accent,fontSize:10}}}],textStyle:BT};
+  }
+
+  // ── bar_shift：班別產量 ───────────────────────────
+  if(t==='bar_shift'){
+    return{backgroundColor:'white',tooltip:{trigger:'axis',axisPointer:{type:'shadow'}},legend:{data:['早班','中班','晚班'],top:4,textStyle:BT,itemWidth:12},grid:{left:'7%',right:'6%',top:32,bottom:36,containLabel:true},
+      xAxis:{type:'category',data:['L1','L2','L3','L4'],axisLabel:{...BT,fontSize:11},axisLine:{lineStyle:{color:C.rule}},axisTick:{show:false}},
+      yAxis:{type:'value',name:'件',nameTextStyle:{...BT,fontSize:10},axisLabel:{...BT,fontSize:10},splitLine:{lineStyle:{color:C.rule,type:'dashed'}},axisLine:{show:false},axisTick:{show:false}},
+      series:[
+        {name:'早班',type:'bar',data:[420,380,450,400],barGap:'5%',barCategoryGap:'35%',itemStyle:{color:C.ink,borderRadius:[2,2,0,0]}},
+        {name:'中班',type:'bar',data:[380,360,410,390],itemStyle:{color:C.blue,borderRadius:[2,2,0,0]}},
+        {name:'晚班',type:'bar',data:[350,330,380,360],itemStyle:{color:C.light,borderRadius:[2,2,0,0]}},
+      ],textStyle:BT};
+  }
+
+  // ── line_fpy_weekly：FPY每週折線 ─────────────────
+  if(t==='line_fpy_weekly'){
+    const ws=Array.from({length:12},(_,i)=>'W'+(i+1));
+    const vs=[93.2,94.1,92.8,91.5,93.7,94.5,92.1,90.8,93.4,94.8,92.5,93.7];
+    return{backgroundColor:'white',tooltip:{trigger:'axis'},grid:{left:'7%',right:'8%',top:24,bottom:36,containLabel:true},
+      xAxis:{type:'category',data:ws,axisLabel:{...BT,fontSize:10},axisLine:{lineStyle:{color:C.rule}},axisTick:{show:false}},
+      yAxis:{type:'value',min:88,max:98,name:'%',nameTextStyle:{...BT,fontSize:10},axisLabel:{...BT,fontSize:10,formatter:v=>v+'%'},splitLine:{lineStyle:{color:C.rule,type:'dashed'}},axisLine:{show:false},axisTick:{show:false}},
+      series:[{type:'line',data:vs,smooth:true,lineStyle:{color:C.teal,width:2.5},itemStyle:{color:C.teal},symbol:'circle',symbolSize:5,
+        areaStyle:{color:{type:'linear',x:0,y:0,x2:0,y2:1,colorStops:[{offset:0,color:'rgba(26,122,122,0.12)'},{offset:1,color:'rgba(26,122,122,0)'}]}},
+        markLine:{silent:true,symbol:'none',data:[{yAxis:95}],lineStyle:{color:C.pass,type:'dashed',width:1.5},label:{formatter:'目標 95%',color:C.pass,fontSize:10,position:'insideEndTop'}},
+      }],textStyle:BT};
+  }
+
+  // ── scatter_margin：散點 高營收低毛利 ─────────────
+  if(t==='scatter_margin'){
+    const data=[[4800,42],[3900,35],[3100,28],[5200,22],[2800,38],[4200,18],[3500,31],[2100,45],[4600,16],[3800,33]];
+    const names=data.map((_,i)=>'產品'+String.fromCharCode(65+i));
+    return{backgroundColor:'white',tooltip:{formatter:p=>`${names[p.dataIndex]}<br>營收：${p.value[0]}萬　毛利率：${p.value[1]}%`},
+      grid:{left:'8%',right:'10%',top:32,bottom:44,containLabel:true},
+      xAxis:{type:'value',name:'營收（萬）',nameLocation:'end',nameTextStyle:{...BT,fontSize:10},axisLabel:{...BT,fontSize:10},splitLine:{lineStyle:{color:C.rule,type:'dashed'}},axisLine:{show:false},axisTick:{show:false}},
+      yAxis:{type:'value',name:'毛利率（%）',nameTextStyle:{...BT,fontSize:10},axisLabel:{...BT,fontSize:10,formatter:v=>v+'%'},splitLine:{lineStyle:{color:C.rule,type:'dashed'}},axisLine:{show:false},axisTick:{show:false}},
+      series:[{type:'scatter',data,symbolSize:14,
+        itemStyle:{color:p=>{const[r,m]=p.value;return r>3500&&m<25?C.accent:r>3500?C.ink:m<25?C.gold:'#b0b0c8';}},
+        label:{show:true,position:'top',formatter:p=>names[p.dataIndex],fontSize:9,color:C.mid},
+      },
+      {type:'line',markLine:{silent:true,symbol:'none',data:[{xAxis:3500},{yAxis:30}],lineStyle:{color:C.rule,type:'dashed',width:1},label:{color:C.light,fontSize:9}}}],
+      graphic:[
+        {type:'text',left:'55%',top:'18%',style:{text:'★ 高營收低毛利\n  需關注',fill:C.accent,fontSize:10,fontFamily:'Noto Serif TC,serif'}},
+      ],textStyle:BT};
+  }
+
+  // ── bar_h_churn：客戶流失風險（依未下單天數）────────
+  if(t==='bar_h_churn'){
+    const c=['客戶M','客戶N','客戶O','客戶P','客戶Q'];const d=[95,82,74,68,55];
+    return{backgroundColor:'white',tooltip:{trigger:'axis',axisPointer:{type:'shadow'}},grid:{left:'8%',right:'12%',top:16,bottom:16,containLabel:true},
+      xAxis:{type:'value',name:'未下單天數',nameTextStyle:{...BT,fontSize:10},axisLabel:{...BT,fontSize:10},splitLine:{lineStyle:{color:C.rule,type:'dashed'}},axisLine:{show:false},axisTick:{show:false}},
+      yAxis:{type:'category',data:c,axisLabel:{...BT,fontSize:11},axisLine:{lineStyle:{color:C.rule}},axisTick:{show:false},inverse:true},
+      series:[{type:'bar',data:d.map((v,i)=>({value:v,itemStyle:{color:v>90?C.accent:v>70?C.gold:'#b0b0c8',borderRadius:[0,2,2,0]}})),barMaxWidth:28,
+        label:{show:true,position:'right',formatter:p=>p.value+'天',fontSize:10},
+        markLine:{silent:true,symbol:'none',data:[{xAxis:60}],lineStyle:{color:C.accent,type:'dashed',width:1.5},label:{formatter:'警戒 60天',color:C.accent,fontSize:10}}}],textStyle:BT};
+  }
+
+  // ── scatter_inv：散點 DIO + 呆滯率 ───────────────
+  if(t==='scatter_inv'){
+    const data=[[120,8],[85,3],[180,15],[60,2],[145,12],[95,5],[210,18],[75,4],[155,10],[50,1]];
+    const names=data.map((_,i)=>'品項'+String.fromCharCode(65+i));
+    return{backgroundColor:'white',tooltip:{formatter:p=>`${names[p.dataIndex]}<br>DIO：${p.value[0]}天　呆滯率：${p.value[1]}%`},
+      grid:{left:'8%',right:'10%',top:32,bottom:44,containLabel:true},
+      xAxis:{type:'value',name:'存貨週轉天數（DIO）',nameLocation:'end',nameTextStyle:{...BT,fontSize:10},axisLabel:{...BT,fontSize:10},splitLine:{lineStyle:{color:C.rule,type:'dashed'}},axisLine:{show:false},axisTick:{show:false}},
+      yAxis:{type:'value',name:'呆滯率（%）',nameTextStyle:{...BT,fontSize:10},axisLabel:{...BT,fontSize:10,formatter:v=>v+'%'},splitLine:{lineStyle:{color:C.rule,type:'dashed'}},axisLine:{show:false},axisTick:{show:false}},
+      series:[{type:'scatter',data,symbolSize:14,
+        itemStyle:{color:p=>{const[d,s]=p.value;return d>150&&s>10?C.accent:d>150?C.gold:s>10?'#e8a04a':'#b0b0c8';}},
+        label:{show:true,position:'top',formatter:p=>names[p.dataIndex],fontSize:9,color:C.mid},
+      }],
+      graphic:[{type:'text',left:'55%',top:'16%',style:{text:'⚠ 高DIO高呆滯\n  不健康庫存',fill:C.accent,fontSize:10,fontFamily:'Noto Serif TC,serif'}}],
+      textStyle:BT};
+  }
+
+  // ── scatter_risk：供應商風險矩陣 ─────────────────
+  if(t==='scatter_risk'){
+    const data=[[85,72],[45,28],[92,55],[38,80],[68,42],[55,65],[30,35],[78,88],[50,20],[62,48]];
+    const names=data.map((_,i)=>'廠商'+String.fromCharCode(65+i));
+    return{backgroundColor:'white',tooltip:{formatter:p=>`${names[p.dataIndex]}<br>延遲率：${p.value[0]}%　採購依賴度：${p.value[1]}%`},
+      grid:{left:'8%',right:'10%',top:32,bottom:44,containLabel:true},
+      xAxis:{type:'value',min:0,max:100,name:'延遲率（%）',nameLocation:'end',nameTextStyle:{...BT,fontSize:10},axisLabel:{...BT,fontSize:10,formatter:v=>v+'%'},splitLine:{lineStyle:{color:C.rule,type:'dashed'}},axisLine:{show:false},axisTick:{show:false}},
+      yAxis:{type:'value',min:0,max:100,name:'採購依賴度（%）',nameTextStyle:{...BT,fontSize:10},axisLabel:{...BT,fontSize:10,formatter:v=>v+'%'},splitLine:{lineStyle:{color:C.rule,type:'dashed'}},axisLine:{show:false},axisTick:{show:false}},
+      series:[{type:'scatter',data,symbolSize:14,
+        itemStyle:{color:p=>{const[d,c]=p.value;return d>70&&c>60?C.accent:d>70||c>60?C.gold:'#b0b0c8';}},
+        label:{show:true,position:'top',formatter:p=>names[p.dataIndex],fontSize:9,color:C.mid},
+      }],
+      graphic:[{type:'text',left:'58%',top:'18%',style:{text:'⚠ 高風險供應商',fill:C.accent,fontSize:10,fontFamily:'Noto Serif TC,serif'}}],
+      textStyle:BT};
+  }
+
+  // ── radar：雷達圖 ─────────────────────────────────
+  if(t==='radar'){
+    return{backgroundColor:'white',tooltip:{},
+      radar:{indicator:[{name:'OEE',max:100},{name:'FPY',max:100},{name:'報廢率',max:10},{name:'停機次數',max:20},{name:'交期達成',max:100}],
+        radius:90,center:['50%','54%'],axisName:{...BT,fontSize:11},splitLine:{lineStyle:{color:C.rule}},axisLine:{lineStyle:{color:C.rule}}},
+      legend:{data:['L1產線','L2產線','L3產線'],bottom:0,textStyle:BT,itemWidth:12},
+      series:[{type:'radar',data:[
+        {name:'L1產線',value:[85,93,3.2,8,92],lineStyle:{color:C.ink,width:2},areaStyle:{color:'rgba(26,26,46,0.1)'},itemStyle:{color:C.ink}},
+        {name:'L2產線',value:[78,88,5.8,15,85],lineStyle:{color:C.accent,width:2},areaStyle:{color:'rgba(192,57,43,0.1)'},itemStyle:{color:C.accent}},
+        {name:'L3產線',value:[91,95,1.5,5,96],lineStyle:{color:C.pass,width:2},areaStyle:{color:'rgba(26,107,60,0.1)'},itemStyle:{color:C.pass}},
+      ]}],textStyle:BT};
+  }
+
+  // ── heatmap：熱力圖 ───────────────────────────────
+  if(t==='heatmap'){
+    const lines=['L1','L2','L3','L4'];
+    const times=['08:00','10:00','12:00','14:00','16:00','18:00','20:00','22:00'];
+    const raw=[];
+    [[2,1,0,3,1,0,2,1],[1,0,0,5,3,1,0,0],[3,2,1,8,5,2,1,0],[0,1,0,2,1,0,3,2]]
+      .forEach((row,li)=>row.forEach((v,ti)=>raw.push([ti,li,v])));
+    return{backgroundColor:'white',tooltip:{formatter:p=>`${lines[p.value[1]]} ${times[p.value[0]]}<br>異常次數：${p.value[2]}`},
+      grid:{left:'8%',right:'8%',top:16,bottom:36,containLabel:true},
+      xAxis:{type:'category',data:times,axisLabel:{...BT,fontSize:10},axisLine:{lineStyle:{color:C.rule}},axisTick:{show:false},splitArea:{show:true}},
+      yAxis:{type:'category',data:lines,axisLabel:{...BT,fontSize:11},axisLine:{lineStyle:{color:C.rule}},axisTick:{show:false},splitArea:{show:true}},
+      visualMap:{min:0,max:8,calculable:false,orient:'horizontal',bottom:0,left:'center',
+        inRange:{color:['#eaf4fb','#aed6f1','#2471a3','#c0392b']},textStyle:{...BT,fontSize:10}},
+      series:[{type:'heatmap',data:raw,label:{show:true,formatter:p=>p.value[2]>0?p.value[2]:'',fontSize:12,color:'white'}}],textStyle:BT};
+  }
+
+  // fallback
+  return{backgroundColor:'white',series:[],textStyle:BT};
+}
+
+// ════════════════════════════════════════════════════
+// Build DOM
+// ════════════════════════════════════════════════════
+const scores={};
+const TOTAL=40;
+const PAGES=8;
+const PER_PAGE=5;
+
+function buildUI(){
+  const tabBar=document.getElementById('tabBar');
+  const mainArea=document.getElementById('mainArea');
+
+  for(let p=0;p<PAGES;p++){
+    // Tab
+    const tab=document.createElement('div');
+    tab.className='tab';tab.id='tab-'+(p+1);
+    const qs=QUESTIONS.slice(p*PER_PAGE,(p+1)*PER_PAGE);
+    tab.textContent=`第${p+1}頁　Q${String(p*PER_PAGE+1).padStart(2,'0')}–Q${String((p+1)*PER_PAGE).padStart(2,'0')}`;
+    tab.onclick=()=>tryGoPage(p+1);
+    tabBar.appendChild(tab);
+
+    // Page div
+    const page=document.createElement('div');
+    page.className='page';page.id='page-'+(p+1);
+
+    qs.forEach((q,qi)=>{
+      const qIdx=p*PER_PAGE+qi+1;
+      const domColor={'財務':'td','供應鏈':'td','製造':'td'};
+      const lvColor={'L1':'tl','L2':'tl','L3':'tl'};
+      const lvBg={'L1':'','L2':'','L3':''};
+
+      const card=document.createElement('div');
+      card.className='card';card.id='card-'+qIdx;
+      card.innerHTML=`
+        <div class="c-hd">
+          <div class="c-num">${q.id}</div>
+          <div class="c-meta">
+            <div class="tags">
+              <span class="tag tl">${q.lv}</span>
+              <span class="tag td">${q.dom}</span>
+            </div>
+            <div class="q-text">${q.q}</div>
+          </div>
+          <div class="badge" id="badge-${qIdx}"></div>
+        </div>
+        <div class="c-chart">
+          <div id="chart-${qIdx}" style="width:100%;height:${chartHeight(q.chart)}px;"></div>
+        </div>
+        <div class="c-score">
+          <div class="c-sq">是否符合您詢問「<strong>${q.q}</strong>」時的初步期待？</div>
+          <div class="c-btns">
+            <button class="btn-s bp" onclick="score(${qIdx},1)">✓ 符合</button>
+            <button class="btn-s bf" onclick="score(${qIdx},0)">✗ 不符合</button>
+          </div>
+        </div>
+        <div class="c-fail" id="fail-${qIdx}">
+          <label>不符合原因</label>
+          <select id="reason-${qIdx}"><option value="">— 請選擇 —</option><option>圖表類型不符</option><option>時間或數據範圍不對</option><option>比較基準不合理</option><option>圖表太複雜看不懂</option><option>其他</option></select>
+          <textarea id="note-${qIdx}" placeholder="補充說明（可選）"></textarea>
+        </div>`;
+      page.appendChild(card);
+    });
+
+    // Page nav
+    const nav=document.createElement('div');
+    nav.className='page-nav';
+    nav.innerHTML=`
+      <button class="btn-nav" onclick="goPage(${p})" ${p===0?'disabled':''}>← 上一頁</button>
+      <span class="pg-indicator">第 ${p+1} 頁 / 共 ${PAGES} 頁</span>
+      ${p<PAGES-1?`<button class="btn-nav btn-next-pg" id="next-btn-${p+1}" onclick="tryGoPage(${p+2})">下一頁 →</button>`:`<div></div>`}`;
+    page.appendChild(nav);
+
+    // Summary on last page
+    if(p===PAGES-1){
+      const summ=document.createElement('div');
+      summ.className='summ';summ.id='summ';
+      summ.innerHTML=`
+        <h3>評審結果摘要（全 40 題）</h3>
+        <div class="summ-g">
+          <div><div class="sv">40</div><div class="sl">總題數</div></div>
+          <div><div class="sv g" id="sp">—</div><div class="sl">符合</div></div>
+          <div><div class="sv r" id="sf">—</div><div class="sl">不符合</div></div>
+          <div><div class="sv"   id="sr">—</div><div class="sl">正確率</div></div>
+        </div>
+        <div class="summ-a">
+          <button class="btn-e be-csv" onclick="exportCSV()">⬇ 匯出 CSV</button>
+          <button class="btn-e be-rst" onclick="location.reload()">重新作答</button>
+        </div>`;
+      page.appendChild(summ);
+    }
+
+    mainArea.appendChild(page);
+  }
+
+  goPage(1);
+}
+
+function chartHeight(t){
+  if(['bar_h_top10','bar_h_ar60'].includes(t)) return 320;
+  if(['heatmap'].includes(t)) return 300;
+  if(['radar'].includes(t)) return 340;
+  if(['scatter_margin','scatter_inv','scatter_risk'].includes(t)) return 320;
+  if(['gauge_rate'].includes(t)) return 280;
+  if(['pie','pie_inv'].includes(t)) return 280;
+  return 300;
+}
+
+let currentPage=0;
+const chartInsts={};
+
+function isPageComplete(p){
+  return Array.from({length:PER_PAGE},(_,i)=>scores[(p-1)*PER_PAGE+i+1]).every(v=>v!==undefined);
+}
+
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer=setTimeout(()=>t.classList.remove('show'),2200);
+}
+
+function tryGoPage(p){
+  // Can always go backwards; going forward requires current page complete
+  if(p>currentPage&&!isPageComplete(currentPage)){
+    // find which questions are missing
+    const missing=Array.from({length:PER_PAGE},(_,i)=>{
+      const idx=(currentPage-1)*PER_PAGE+i+1;
+      return scores[idx]===undefined?QUESTIONS[idx-1].id:null;
+    }).filter(Boolean);
+    showToast('請先完成本頁所有題目：'+missing.join('、'));
+    // shake unanswered cards
+    missing.forEach(id=>{
+      const idx=QUESTIONS.findIndex(q=>q.id===id)+1;
+      const card=document.getElementById('card-'+idx);
+      if(card){card.style.transition='transform .08s';card.style.transform='translateX(6px)';setTimeout(()=>{card.style.transform='translateX(-5px)';setTimeout(()=>{card.style.transform='';},80);},80);}
+    });
+    return;
+  }
+  goPage(p);
+}
+
+function goPage(p){
+  if(p<1||p>PAGES) return;
+  // hide all
+  document.querySelectorAll('.page').forEach(el=>el.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(el=>el.classList.remove('active'));
+  document.getElementById('page-'+p).classList.add('active');
+  document.getElementById('tab-'+p).classList.add('active');
+  currentPage=p;
+  window.scrollTo({top:0,behavior:'smooth'});
+  // init charts on this page (lazy)
+  const qs=QUESTIONS.slice((p-1)*PER_PAGE,p*PER_PAGE);
+  qs.forEach((q,qi)=>{
+    const qIdx=(p-1)*PER_PAGE+qi+1;
+    if(!chartInsts[qIdx]){
+      const el=document.getElementById('chart-'+qIdx);
+      const inst=echarts.init(el,null,{renderer:'canvas'});
+      inst.setOption(chartOption(q));
+      chartInsts[qIdx]=inst;
+    }
+  });
+}
+
+function score(qIdx,val){
+  scores[qIdx]=val;
+  const card=document.getElementById('card-'+qIdx);
+  card.querySelectorAll('.btn-s').forEach(b=>b.classList.remove('on'));
+  card.querySelectorAll('.btn-s')[val===1?0:1].classList.add('on');
+  document.getElementById('fail-'+qIdx).classList[val===0?'add':'remove']('show');
+  card.className='card '+(val===1?'pass':'fail');
+  const b=document.getElementById('badge-'+qIdx);
+  b.textContent=val===1?'符合':'不符合';
+  b.className='badge '+(val===1?'pass':'fail');
+
+  const done=Object.keys(scores).length;
+  document.getElementById('pFill').style.width=(done/TOTAL*100)+'%';
+  document.getElementById('pPct').textContent=done+' / '+TOTAL;
+  document.getElementById('dc').textContent=done;
+  document.getElementById('subBtn').classList[done===TOTAL?'add':'remove']('ready');
+
+  // mark tab done if all 5 on current page answered
+  const p=Math.ceil(qIdx/PER_PAGE);
+  const pageScores=Array.from({length:PER_PAGE},(_,i)=>scores[(p-1)*PER_PAGE+i+1]);
+  if(pageScores.every(v=>v!==undefined)){
+    document.getElementById('tab-'+p).classList.add('done');
+  }
+}
+
+function submitAll(){
+  if(Object.keys(scores).length<TOTAL) return;
+  const p=Object.values(scores).filter(v=>v===1).length;
+  document.getElementById('sp').textContent=p;
+  document.getElementById('sf').textContent=TOTAL-p;
+  document.getElementById('sr').textContent=Math.round(p/TOTAL*100)+'%';
+  const s=document.getElementById('summ');
+  s.classList.add('show');
+  goPage(PAGES);
+  setTimeout(()=>s.scrollIntoView({behavior:'smooth'}),200);
+  exportCSV();
+}
+
+function exportCSV(){
+  const rv=prompt('請輸入您的姓名（將記錄於 CSV）：')||'未填寫';
+  const dt=new Date().toISOString().slice(0,10);
+  const rows=[['評審人員','日期','題號','問題','判定(1=符合/0=不符合)','不符合原因','補充說明']];
+  QUESTIONS.forEach((q,i)=>{
+    const id=i+1,v=scores[id];
+    rows.push([rv,dt,q.id,q.q,
+      v!==undefined?v:'未作答',
+      v===0?(document.getElementById('reason-'+id).value||''):'',
+      v===0?(document.getElementById('note-'+id).value||''):'',
+    ]);
+  });
+  const csv=rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\n');
+  const a=Object.assign(document.createElement('a'),{
+    href:URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8;'})),
+    download:`圖表評審_${rv}_${dt}.csv`
+  });
+  a.click();URL.revokeObjectURL(a.href);
+}
+
+window.addEventListener('resize',()=>{
+  Object.values(chartInsts).forEach(inst=>{if(inst)inst.resize();});
+});
+
+buildUI();
+</script>
+</body>
+</html>
